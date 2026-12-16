@@ -4,6 +4,9 @@ An end-to-end Streamlit + modular Python backend application that ingests candid
 
 Runs **100% out of the box with zero API keys** (and optionally supports free-tier Gemini or Groq keys for LLM-enhanced question phrasing).
 
+## Demo Video
+- 🎥 **[Watch the Demo Walkthrough](https://drive.google.com/file/d/1cxmuloNONODE07s1GEttzFeroPTfWH1N/view?usp=sharing)**
+
 ---
 
 ## Project Architecture
@@ -43,7 +46,7 @@ python -m pytest -v
 
 ---
 
-## Short Write-Up (Problem Breakdown, Edge Cases, Next Steps)
+## Short Write-Up (Problem Breakdown & Edge Cases)
 
 ### 1. How I Broke Down the Problem
 - **Decoupled Frontend & Backend**: `frontend.py` handles strictly presentation and user workflow, while `backend/` cleanly separates ingestion (`parser.py`), persistence (`storage.py`), skill intelligence (`skills.py`), scoring (`matcher.py`), question generation (`questions.py` + `llm_client.py`), and exports (`exporter.py`).
@@ -56,8 +59,3 @@ python -m pytest -v
 - **Corrupted / malformed PDF & binary garbage** (`edge_corrupted.pdf`) → caught cleanly with structured error status.
 - **Short-token false positives** → strict boundary matching prevents `Go` matching `Google` or `R` matching `React`.
 - **LLM failure / missing API key** → runs out of the box in `Local NLP & Skill Engine (No-Key Mode)` and falls back cleanly if an optional key fails.
-
-### 3. What I'd Build Next
-- Optional local OCR fallback (e.g., `pytesseract` / `rapidocr-onnxruntime`) for scanned PDFs when an image-only resume is detected.
-- Batch ranking view to upload 10–20 resumes against one JD and export a ranked shortlist CSV.
-- Custom recruiter skill weight overrides (marking specific JD skills as "non-negotiable").
