@@ -1,0 +1,277 @@
+{
+  "overall_score": 68,
+  "fit_tier": "Moderate Fit — Screen with Targeted Probes",
+  "engine_mode": "Local NLP & Skill Engine (No-Key Mode)",
+  "required_matched_count": 14,
+  "required_total_count": 16,
+  "preferred_matched_count": 1,
+  "preferred_total_count": 7,
+  "matched_skills": [
+    {
+      "skill": "CI/CD",
+      "importance": "required",
+      "matched": true,
+      "evidence_snippet": "Built REST APIs in FastAPI serving 120,000+ daily requests with automated pytest test suites and GitHub Actions CI/CD.",
+      "jd_context": "Comfortable with Git, automated testing (pytest), and CI/CD workflows."
+    },
+    {
+      "skill": "Docker",
+      "importance": "required",
+      "matched": true,
+      "evidence_snippet": "Containerized Python microservices with Docker and PostgreSQL for multi-tenant B2B deployments.",
+      "jd_context": "Solid SQL skills with PostgreSQL and experience deploying containerized services using Docker."
+    },
+    {
+      "skill": "FastAPI",
+      "importance": "required",
+      "matched": true,
+      "evidence_snippet": "Built REST APIs in FastAPI serving 120,000+ daily requests with automated pytest test suites and GitHub Actions CI/CD.",
+      "jd_context": "Strong proficiency building REST APIs with FastAPI or Django and interactive apps with Streamlit or React."
+    },
+    {
+      "skill": "Git",
+      "importance": "required",
+      "matched": true,
+      "evidence_snippet": "Built REST APIs in FastAPI serving 120,000+ daily requests with automated pytest test suites and GitHub Actions CI/CD.",
+      "jd_context": "Comfortable with Git, automated testing (pytest), and CI/CD workflows."
+    },
+    {
+      "skill": "LLMs",
+      "importance": "required",
+      "matched": true,
+      "evidence_snippet": "Software engineer with 2+ years of experience building Python backend services, React dashboards, and LLM-powered customer tools.",
+      "jd_context": "Practical experience integrating LLMs, RAG pipelines, and prompt engineering into real products."
+    },
+    {
+      "skill": "PostgreSQL",
+      "importance": "required",
+      "matched": true,
+      "evidence_snippet": "Containerized Python microservices with Docker and PostgreSQL for multi-tenant B2B deployments.",
+      "jd_context": "Solid SQL skills with PostgreSQL and experience deploying containerized services using Docker."
+    },
+    {
+      "skill": "Prompt Engineering",
+      "importance": "required",
+      "matched": true,
+      "evidence_snippet": "AI & Data: LLMs, RAG, Prompt Engineering, Embeddings / Vector DB, Pandas",
+      "jd_context": "Practical experience integrating LLMs, RAG pipelines, and prompt engineering into real products."
+    },
+    {
+      "skill": "Pytest / Unit Testing",
+      "importance": "required",
+      "matched": true,
+      "evidence_snippet": "Built REST APIs in FastAPI serving 120,000+ daily requests with automated pytest test suites and GitHub Actions CI/CD.",
+      "jd_context": "Comfortable with Git, automated testing (pytest), and CI/CD workflows."
+    },
+    {
+      "skill": "Python",
+      "importance": "required",
+      "matched": true,
+      "evidence_snippet": "Software engineer with 2+ years of experience building Python backend services, React dashboards, and LLM-powered customer tools.",
+      "jd_context": "2+ years of hands-on software engineering experience in Python."
+    },
+    {
+      "skill": "RAG",
+      "importance": "required",
+      "matched": true,
+      "evidence_snippet": "Implemented an internal RAG support assistant using Python, OpenAI API, and FAISS vector search, reducing ticket triage time by 32%.",
+      "jd_context": "Practical experience integrating LLMs, RAG pipelines, and prompt engineering into real products."
+    },
+    {
+      "skill": "React",
+      "importance": "required",
+      "matched": true,
+      "evidence_snippet": "Software engineer with 2+ years of experience building Python backend services, React dashboards, and LLM-powered customer tools.",
+      "jd_context": "Strong proficiency building REST APIs with FastAPI or Django and interactive apps with Streamlit or React."
+    },
+    {
+      "skill": "REST APIs",
+      "importance": "required",
+      "matched": true,
+      "evidence_snippet": "Built REST APIs in FastAPI serving 120,000+ daily requests with automated pytest test suites and GitHub Actions CI/CD.",
+      "jd_context": "Strong proficiency building REST APIs with FastAPI or Django and interactive apps with Streamlit or React."
+    },
+    {
+      "skill": "SQL",
+      "importance": "required",
+      "matched": true,
+      "evidence_snippet": "Designed SQL reporting queries in PostgreSQL and built internal Streamlit analytics tools for operations teams.",
+      "jd_context": "Solid SQL skills with PostgreSQL and experience deploying containerized services using Docker."
+    },
+    {
+      "skill": "Streamlit",
+      "importance": "required",
+      "matched": true,
+      "evidence_snippet": "Designed SQL reporting queries in PostgreSQL and built internal Streamlit analytics tools for operations teams.",
+      "jd_context": "Strong proficiency building REST APIs with FastAPI or Django and interactive apps with Streamlit or React."
+    },
+    {
+      "skill": "Embeddings / Vector DB",
+      "importance": "preferred",
+      "matched": true,
+      "evidence_snippet": "Implemented an internal RAG support assistant using Python, OpenAI API, and FAISS vector search, reducing ticket triage time by 32%.",
+      "jd_context": "Familiarity with TypeScript, Next.js, or Embeddings / Vector DB tools (Pinecone, FAISS, pgvector)."
+    }
+  ],
+  "missing_skills": [
+    {
+      "skill": "Customer / Stakeholder Engagement",
+      "importance": "required",
+      "matched": false,
+      "evidence_snippet": null,
+      "jd_context": "Role: Forward Deployed Engineer (AI & Full-Stack Prototypes)"
+    },
+    {
+      "skill": "Django",
+      "importance": "required",
+      "matched": false,
+      "evidence_snippet": null,
+      "jd_context": "Strong proficiency building REST APIs with FastAPI or Django and interactive apps with Streamlit or React."
+    },
+    {
+      "skill": "AI Agents",
+      "importance": "preferred",
+      "matched": false,
+      "evidence_snippet": null,
+      "jd_context": "Background in AI Agents or tool calling workflows."
+    },
+    {
+      "skill": "AWS",
+      "importance": "preferred",
+      "matched": false,
+      "evidence_snippet": null,
+      "jd_context": "Experience with Kubernetes (K8s) and AWS or GCP cloud deployments."
+    },
+    {
+      "skill": "GCP",
+      "importance": "preferred",
+      "matched": false,
+      "evidence_snippet": null,
+      "jd_context": "Experience with Kubernetes (K8s) and AWS or GCP cloud deployments."
+    },
+    {
+      "skill": "Kubernetes",
+      "importance": "preferred",
+      "matched": false,
+      "evidence_snippet": null,
+      "jd_context": "Experience with Kubernetes (K8s) and AWS or GCP cloud deployments."
+    },
+    {
+      "skill": "Next.js",
+      "importance": "preferred",
+      "matched": false,
+      "evidence_snippet": null,
+      "jd_context": "Familiarity with TypeScript, Next.js, or Embeddings / Vector DB tools (Pinecone, FAISS, pgvector)."
+    },
+    {
+      "skill": "TypeScript",
+      "importance": "preferred",
+      "matched": false,
+      "evidence_snippet": null,
+      "jd_context": "Familiarity with TypeScript, Next.js, or Embeddings / Vector DB tools (Pinecone, FAISS, pgvector)."
+    }
+  ],
+  "score_breakdown": [
+    {
+      "name": "Skill Coverage (Required & Preferred)",
+      "raw_score": 74.4,
+      "weight": 0.55,
+      "weighted_points": 40.9,
+      "explanation": "Matched 14/16 required skills (2x weight) and 1/7 preferred skills (1x weight)."
+    },
+    {
+      "name": "Content & Domain Similarity (TF-IDF)",
+      "raw_score": 38.6,
+      "weight": 0.25,
+      "weighted_points": 9.7,
+      "explanation": "TF-IDF bigram cosine similarity = 0.164 (scaled to 38.6/100). Top shared terms: experience, ai, engineer, software, apis."
+    },
+    {
+      "name": "Experience & Project Claim Depth",
+      "raw_score": 85.0,
+      "weight": 0.2,
+      "weighted_points": 17.0,
+      "explanation": "Meets/exceeds JD requirement (2.0 yrs vs 2+ yrs asked). Found 4 concrete project/work claim(s) (1 quantified with metrics)."
+    }
+  ],
+  "experience_summary": {
+    "jd_years_requested": 2,
+    "resume_years_estimated": 2.0,
+    "resume_years_note": "Explicitly mentions 2+ years of experience",
+    "project_claims_count": 4,
+    "quantified_claims_count": 1,
+    "top_overlapping_terms": [
+      "experience",
+      "ai",
+      "engineer",
+      "software",
+      "apis",
+      "python",
+      "postgresql",
+      "rest apis"
+    ]
+  },
+  "project_claims": [
+    "Implemented an internal RAG support assistant using Python, OpenAI API, and FAISS vector search, reducing ticket triage time by 32%.",
+    "Built REST APIs in FastAPI serving 120,000+ daily requests with automated pytest test suites and GitHub Actions CI/CD.",
+    "Integrated third-party payment webhooks and improved API error monitoring.",
+    "Designed SQL reporting queries in PostgreSQL and built internal Streamlit analytics tools for operations teams."
+  ],
+  "screening_questions": [
+    {
+      "number": 1,
+      "target_type": "missing_skill",
+      "target_label": "Missing Required Skill: Customer / Stakeholder Engagement",
+      "question": "You have experience with CI/CD, Docker, though Customer / Stakeholder Engagement was not found on your resume. Tell me about a time you translated an ambiguous customer or stakeholder problem into a working technical prototype under tight timelines.",
+      "rationale": "Must-Have Gap — verify practical exposure or ramp-up speed. JD asks for: \"Role: Forward Deployed Engineer (AI & Full-Stack Prototypes)\".",
+      "what_good_looks_like": "Shows discovery questioning, scoping an MVP, clear trade-offs, and iterative customer feedback."
+    },
+    {
+      "number": 2,
+      "target_type": "missing_skill",
+      "target_label": "Missing Required Skill: Django",
+      "question": "You have experience with CI/CD, Docker, though Django was not found on your resume. Have you worked with Django (or an equivalent tool) in a project, and how quickly could you ramp up to use it for: \"Strong proficiency building REST APIs with FastAPI or Django and interactive apps with...\"?",
+      "rationale": "Must-Have Gap — verify practical exposure or ramp-up speed. JD asks for: \"Strong proficiency building REST APIs with FastAPI or Django and interactive apps with Strea...\".",
+      "what_good_looks_like": "Shows honest baseline familiarity with Django or clear conceptual transfer from adjacent tools."
+    },
+    {
+      "number": 3,
+      "target_type": "project_claim",
+      "target_label": "Resume Project Claim Verification",
+      "question": "On your resume you noted: \"Implemented an internal RAG support assistant using Python, OpenAI API, and FAISS vector search, reducing ticket triage time by...\". What was your specific individual contribution, what architectural or tooling trade-offs did you make, and how did you measure or verify that outcome?",
+      "rationale": "Tests depth of ownership and technical rigor behind a prominent resume claim rather than taking bullets at face value.",
+      "what_good_looks_like": "Clearly distinguishes personal work from team work, explains baseline vs after-state metrics, and cites real failure modes."
+    }
+  ],
+  "five_line_summary": [
+    "1. Verdict: 68% Match (Moderate Fit — Screen with Targeted Probes) | Resume: resume_partial_match.txt | Required Skills: 14/16",
+    "2. Matched Strengths: CI/CD, Docker, FastAPI, Git, LLMs, PostgreSQL (+9 more)",
+    "3. Skill Gaps: Must-Have: Customer / Stakeholder Engagement, Django | Nice-to-Have: AI Agents, AWS, GCP",
+    "4. Evidence & Depth: Explicitly mentions 2+ years of experience; 4 concrete claim(s) (1 quantified).",
+    "5. Next Step: Conditional screen — probe gaps first. Screen on: Missing Required Skill: Customer / Stakeholder Engagement; Missing Required Skill: Django; Resume Project Claim Verification."
+  ],
+  "resume_doc": {
+    "ok": true,
+    "status": "ok",
+    "text": "Rohan Kulkarni\nFull-Stack & AI Software Engineer | Bengaluru, India\n\nSUMMARY\nSoftware engineer with 2+ years of experience building Python backend services, React dashboards, and LLM-powered customer tools.\n\nEXPERIENCE\nSoftware Engineer — FinPulse Technologies (2024 - Present)\n- Built REST APIs in FastAPI serving 120,000+ daily requests with automated pytest test suites and GitHub Actions CI/CD.\n- Implemented an internal RAG support assistant using Python, OpenAI API, and FAISS vector search, reducing ticket triage time by 32%.\n- Containerized Python microservices with Docker and PostgreSQL for multi-tenant B2B deployments.\n\nJunior Backend Developer — CloudCart Labs (2023 - 2024)\n- Designed SQL reporting queries in PostgreSQL and built internal Streamlit analytics tools for operations teams.\n- Integrated third-party payment webhooks and improved API error monitoring.\n\nSKILLS\nLanguages: Python, SQL, JavaScript\nFrameworks: FastAPI, Streamlit, React, REST APIs\nAI & Data: LLMs, RAG, Prompt Engineering, Embeddings / Vector DB, Pandas\nInfra: Docker, PostgreSQL, Git, CI/CD, Pytest / Unit Testing",
+    "filename": "resume_partial_match.txt",
+    "file_type": "txt",
+    "parser_used": "text-decoder",
+    "page_count": 1,
+    "word_count": 153,
+    "char_count": 1105,
+    "warnings": [],
+    "error_message": null
+  },
+  "jd_word_count": 169,
+  "saved_artifacts": {
+    "run_id": "20261216_142544_2324_resume-partial-match",
+    "run_dir": "C:\\Users\\SOUROJITA MAJEE\\OneDrive\\Desktop\\resume matcher\\saved_inputs\\runs\\20261216_142544_2324_resume-partial-match",
+    "resume_txt_path": "C:\\Users\\SOUROJITA MAJEE\\OneDrive\\Desktop\\resume matcher\\saved_inputs\\runs\\20261216_142544_2324_resume-partial-match\\resume.txt",
+    "jd_txt_path": "C:\\Users\\SOUROJITA MAJEE\\OneDrive\\Desktop\\resume matcher\\saved_inputs\\runs\\20261216_142544_2324_resume-partial-match\\jd.txt",
+    "report_json_path": "C:\\Users\\SOUROJITA MAJEE\\OneDrive\\Desktop\\resume matcher\\saved_inputs\\runs\\20261216_142544_2324_resume-partial-match\\report.json",
+    "latest_resume_path": "C:\\Users\\SOUROJITA MAJEE\\OneDrive\\Desktop\\resume matcher\\saved_inputs\\latest\\resume.txt",
+    "latest_jd_path": "C:\\Users\\SOUROJITA MAJEE\\OneDrive\\Desktop\\resume matcher\\saved_inputs\\latest\\jd.txt"
+  },
+  "warnings": []
+}

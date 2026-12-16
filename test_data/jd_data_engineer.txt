@@ -1,0 +1,13 @@
+Role: Data & ML Platform Engineer
+Experience: 3+ years in data engineering or ML infrastructure.
+
+Required Skills:
+- Strong Python and SQL expertise for large-scale ETL / data pipelines.
+- Production experience with Apache Spark (PySpark), Airflow, and dbt.
+- Hands-on experience with Snowflake or BigQuery data warehouses.
+- Containerization and cloud deployment using Docker, Kubernetes, and AWS.
+- Automated testing with pytest and CI/CD pipelines.
+
+Preferred / Bonus:
+- Experience with Kafka streaming or Terraform infrastructure as code.
+- Exposure to Scikit-learn or PyTorch model serving.

@@ -1,0 +1,21 @@
+Rohan Kulkarni
+Full-Stack & AI Software Engineer | Bengaluru, India
+
+SUMMARY
+Software engineer with 2+ years of experience building Python backend services, React dashboards, and LLM-powered customer tools.
+
+EXPERIENCE
+Software Engineer — FinPulse Technologies (2024 - Present)
+- Built REST APIs in FastAPI serving 120,000+ daily requests with automated pytest test suites and GitHub Actions CI/CD.
+- Implemented an internal RAG support assistant using Python, OpenAI API, and FAISS vector search, reducing ticket triage time by 32%.
+- Containerized Python microservices with Docker and PostgreSQL for multi-tenant B2B deployments.
+
+Junior Backend Developer — CloudCart Labs (2023 - 2024)
+- Designed SQL reporting queries in PostgreSQL and built internal Streamlit analytics tools for operations teams.
+- Integrated third-party payment webhooks and improved API error monitoring.
+
+SKILLS
+Languages: Python, SQL, JavaScript
+Frameworks: FastAPI, Streamlit, React, REST APIs
+AI & Data: LLMs, RAG, Prompt Engineering, Embeddings / Vector DB, Pandas
+Infra: Docker, PostgreSQL, Git, CI/CD, Pytest / Unit Testing
