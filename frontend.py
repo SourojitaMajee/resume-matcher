@@ -10,6 +10,7 @@ import streamlit as st
 from backend.exporter import format_five_line_text, format_full_markdown
 from backend.schemas import MatchReport, ParsedDocument
 from backend.service import analyze_resume_against_jd
+from backend.storage import resolve_artifact_path
 
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -94,6 +95,32 @@ def _list_sample_files() -> tuple[list[Path], list[Path]]:
     return jds, resumes
 
 
+def _apply_sample_jd(selected_jd: str) -> None:
+    if selected_jd != "(None)":
+        jd_path = TEST_DATA_DIR / selected_jd
+        st.session_state["jd_text_area"] = jd_path.read_text(encoding="utf-8", errors="replace")
+
+
+def _apply_sample_resume(selected_resume: str) -> None:
+    if selected_resume != "(None)":
+        res_path = TEST_DATA_DIR / selected_resume
+        st.session_state["sample_resume_bytes"] = res_path.read_bytes()
+        st.session_state["sample_resume_name"] = res_path.name
+        # Reset file_uploader widget so an old uploaded file cannot wipe the newly selected sample
+        st.session_state["uploader_key"] = st.session_state.get("uploader_key", 0) + 1
+    else:
+        st.session_state.pop("sample_resume_bytes", None)
+        st.session_state.pop("sample_resume_name", None)
+
+
+def _on_sample_jd_change() -> None:
+    _apply_sample_jd(st.session_state.get("sample_jd_select", "(None)"))
+
+
+def _on_sample_resume_change() -> None:
+    _apply_sample_resume(st.session_state.get("sample_resume_select", "(None)"))
+
+
 def _render_sidebar() -> tuple[str, str]:
     st.sidebar.header("⚙️ Engine & Test Presets")
     st.sidebar.caption(
@@ -118,20 +145,17 @@ def _render_sidebar() -> tuple[str, str]:
             "Sample Job Description",
             options=["(None)"] + [p.name for p in jd_files],
             key="sample_jd_select",
+            on_change=_on_sample_jd_change,
         )
         selected_resume = st.sidebar.selectbox(
             "Sample Resume / Edge Case",
             options=["(None)"] + [p.name for p in resume_files],
             key="sample_resume_select",
+            on_change=_on_sample_resume_change,
         )
         if st.sidebar.button("Load Selected Sample(s)", use_container_width=True):
-            if selected_jd != "(None)":
-                jd_path = TEST_DATA_DIR / selected_jd
-                st.session_state["jd_text_area"] = jd_path.read_text(encoding="utf-8", errors="replace")
-            if selected_resume != "(None)":
-                res_path = TEST_DATA_DIR / selected_resume
-                st.session_state["sample_resume_bytes"] = res_path.read_bytes()
-                st.session_state["sample_resume_name"] = res_path.name
+            _apply_sample_jd(selected_jd)
+            _apply_sample_resume(selected_resume)
             st.toast("Loaded sample data into workspace!", icon="✅")
     else:
         st.sidebar.info("No `test_data/` files found yet.")
@@ -165,6 +189,17 @@ def _render_error_state(resume_doc: ParsedDocument | None, error_msg: str) -> No
                 "Tip: Try uploading a text-selectable PDF or `.txt`/`.md` file. "
                 "Empty, encrypted, malformed, and image-only scanned PDFs are rejected safely without crashing."
             )
+
+
+def _display_relative_path(raw_path: str) -> str:
+    """Format stored paths relative to the workspace root so personal OS paths are never shown."""
+    path = Path(raw_path)
+    if path.is_absolute():
+        try:
+            return path.relative_to(ROOT_DIR).as_posix()
+        except ValueError:
+            return path.name
+    return path.as_posix()
 
 
 def _render_report(report: MatchReport) -> None:
@@ -347,11 +382,11 @@ def _render_report(report: MatchReport) -> None:
             art = report.saved_artifacts
             st.success(f"Saved run `{art.run_id}` to disk and scored from saved context.")
             st.code(
-                f"Latest Resume Text : {art.latest_resume_path}\n"
-                f"Latest JD Text     : {art.latest_jd_path}\n"
-                f"Run Resume Text    : {art.resume_txt_path}\n"
-                f"Run JD Text        : {art.jd_txt_path}\n"
-                f"Run JSON Report    : {art.report_json_path}",
+                f"Latest Resume Text : {_display_relative_path(art.latest_resume_path)}\n"
+                f"Latest JD Text     : {_display_relative_path(art.latest_jd_path)}\n"
+                f"Run Resume Text    : {_display_relative_path(art.resume_txt_path)}\n"
+                f"Run JD Text        : {_display_relative_path(art.jd_txt_path)}\n"
+                f"Run JSON Report    : {_display_relative_path(art.report_json_path)}",
                 language="text",
             )
             t1, t2 = st.columns(2)
@@ -363,7 +398,7 @@ def _render_report(report: MatchReport) -> None:
                     disabled=True,
                 )
             with t2:
-                jd_saved = Path(art.jd_txt_path).read_text(encoding="utf-8")
+                jd_saved = resolve_artifact_path(art.jd_txt_path).read_text(encoding="utf-8")
                 st.text_area(
                     "Saved JD Text (`jd.txt`)",
                     value=jd_saved,
@@ -387,10 +422,11 @@ def main() -> None:
 
     with col_resume:
         st.subheader("1. Upload Resume")
+        uploader_key = f"resume_uploader_{st.session_state.get('uploader_key', 0)}"
         uploaded_file = st.file_uploader(
             "Accepted formats: PDF, TXT, MD",
             type=["pdf", "txt", "md"],
-            key="resume_uploader",
+            key=uploader_key,
         )
         if uploaded_file is not None:
             # Clear any previously loaded sidebar sample when user uploads a file

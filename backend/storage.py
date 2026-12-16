@@ -24,6 +24,22 @@ def _slugify(value: str, max_len: int = 32) -> str:
     return (slug[:max_len] or "resume").strip("-")
 
 
+def resolve_artifact_path(path_str: str) -> Path:
+    """Resolve an artifact path, anchoring relative paths to the project root."""
+    path = Path(path_str)
+    return path if path.is_absolute() else get_project_root() / path
+
+
+def _format_artifact_path(path: Path, is_default_root: bool) -> str:
+    """Return relative project path for default root storage to avoid exposing local user paths."""
+    if is_default_root:
+        try:
+            return path.relative_to(get_project_root()).as_posix()
+        except ValueError:
+            pass
+    return str(path)
+
+
 def save_inputs_to_folder(
     resume_text: str,
     jd_text: str,
@@ -37,6 +53,7 @@ def save_inputs_to_folder(
     - saved_inputs/latest/resume.txt & jd.txt (for easy inspection / context loading)
     - saved_inputs/runs/<timestamp>_<slug>/resume.txt & jd.txt (for audit history)
     """
+    is_default_root = base_dir is None
     root = base_dir if base_dir is not None else get_project_root() / DEFAULT_STORAGE_DIRNAME
     latest_dir = root / "latest"
     latest_dir.mkdir(parents=True, exist_ok=True)
@@ -60,12 +77,12 @@ def save_inputs_to_folder(
 
     return SavedArtifacts(
         run_id=run_id,
-        run_dir=str(run_dir),
-        resume_txt_path=str(run_resume_path),
-        jd_txt_path=str(run_jd_path),
-        report_json_path=str(run_report_path),
-        latest_resume_path=str(latest_resume_path),
-        latest_jd_path=str(latest_jd_path),
+        run_dir=_format_artifact_path(run_dir, is_default_root),
+        resume_txt_path=_format_artifact_path(run_resume_path, is_default_root),
+        jd_txt_path=_format_artifact_path(run_jd_path, is_default_root),
+        report_json_path=_format_artifact_path(run_report_path, is_default_root),
+        latest_resume_path=_format_artifact_path(latest_resume_path, is_default_root),
+        latest_jd_path=_format_artifact_path(latest_jd_path, is_default_root),
     )
 
 
@@ -73,7 +90,7 @@ def save_report_json(report: MatchReport) -> None:
     """Persist the completed MatchReport JSON alongside the saved resume & JD text."""
     if not report.saved_artifacts:
         return
-    report_path = Path(report.saved_artifacts.report_json_path)
+    report_path = resolve_artifact_path(report.saved_artifacts.report_json_path)
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(
         json.dumps(report.model_dump(mode="json"), indent=2, ensure_ascii=False),
@@ -83,6 +100,6 @@ def save_report_json(report: MatchReport) -> None:
 
 def read_saved_pair(artifacts: SavedArtifacts) -> tuple[str, str]:
     """Read back the saved resume.txt and jd.txt from disk for downstream scoring."""
-    resume_text = Path(artifacts.resume_txt_path).read_text(encoding="utf-8")
-    jd_text = Path(artifacts.jd_txt_path).read_text(encoding="utf-8")
+    resume_text = resolve_artifact_path(artifacts.resume_txt_path).read_text(encoding="utf-8")
+    jd_text = resolve_artifact_path(artifacts.jd_txt_path).read_text(encoding="utf-8")
     return resume_text, jd_text
