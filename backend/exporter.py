@@ -25,7 +25,7 @@ def build_five_line_summary(
     top_matched = [s.skill for s in matched_skills[:6]]
     line2 = (
         "2. Matched Strengths: "
-        + (", ".join(top_matched) if top_matched else "Minimal direct taxonomy overlap")
+        + (", ".join(top_matched) if top_matched else "Minimal direct requirement overlap")
         + (f" (+{len(matched_skills) - 6} more)" if len(matched_skills) > 6 else "")
     )
 

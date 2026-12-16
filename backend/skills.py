@@ -1,135 +1,36 @@
-"""Skill taxonomy, alias normalization, JD requirement parsing, and resume evidence extraction."""
+"""Dynamic JD requirement extraction and cosine-similarity matching (word + char_wb TF-IDF)."""
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
 
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.pipeline import FeatureUnion
+
 from backend.schemas import SkillMatch
 
-
-# Canonical skill -> tuple of aliases/patterns (case-insensitive unless noted)
-SKILL_TAXONOMY: dict[str, tuple[str, ...]] = {
-    # Programming Languages
-    "Python": ("python", "python3", "py3"),
-    "JavaScript": ("javascript", "js", "ecmascript", "es6"),
-    "TypeScript": ("typescript", "ts"),
-    "Java": ("java",),
-    "C++": ("c++", "cpp"),
-    "C#": ("c#", "c-sharp", "csharp"),
-    "Go": ("golang", "go language"),
-    "Rust": ("rust", "rustlang"),
-    "SQL": ("sql", "t-sql", "pl/sql"),
-    "Bash / Shell": ("bash", "shell scripting", "zsh", "powershell"),
-    # Web & Backend Frameworks
-    "FastAPI": ("fastapi",),
-    "Django": ("django", "drf"),
-    "Flask": ("flask",),
-    "Streamlit": ("streamlit",),
-    "React": ("react", "reactjs", "react.js"),
-    "Next.js": ("nextjs", "next.js"),
-    "Node.js": ("node.js", "nodejs", "express.js", "expressjs"),
-    "REST APIs": ("rest api", "rest apis", "restful", "restful api", "restful apis"),
-    "GraphQL": ("graphql",),
-    "Microservices": ("microservices", "microservice architecture"),
-    "WebSockets": ("websockets", "websocket"),
-    # AI / ML / Data Science
-    "LLMs": ("llm", "llms", "large language model", "large language models", "genai", "generative ai"),
-    "RAG": ("rag", "retrieval-augmented generation", "retrieval augmented generation"),
-    "Prompt Engineering": ("prompt engineering", "prompt design", "few-shot prompting"),
-    "AI Agents": ("ai agents", "agentic", "ai agent", "tool calling", "function calling"),
-    "LangChain": ("langchain", "langgraph"),
-    "LlamaIndex": ("llamaindex",),
-    "OpenAI API": ("openai", "openai api", "gpt-4", "gpt-4o"),
-    "Gemini API": ("gemini api", "google gemini", "vertex ai"),
-    "Hugging Face": ("hugging face", "huggingface", "transformers"),
-    "PyTorch": ("pytorch", "torch"),
-    "TensorFlow": ("tensorflow", "keras"),
-    "Scikit-learn": ("scikit-learn", "sklearn"),
-    "NLP": ("nlp", "natural language processing", "spacy", "nltk", "tf-idf"),
-    "Embeddings / Vector DB": (
-        "embeddings",
-        "vector database",
-        "vector db",
-        "pinecone",
-        "weaviate",
-        "qdrant",
-        "chromadb",
-        "chroma",
-        "faiss",
-        "pgvector",
-    ),
-    "Pandas": ("pandas",),
-    "NumPy": ("numpy",),
-    "Machine Learning": ("machine learning", "ml pipelines", "supervised learning"),
-    # Data Engineering & Databases
-    "PostgreSQL": ("postgresql", "postgres", "psql"),
-    "MySQL": ("mysql",),
-    "MongoDB": ("mongodb", "mongo"),
-    "Redis": ("redis",),
-    "Snowflake": ("snowflake",),
-    "BigQuery": ("bigquery",),
-    "Apache Spark": ("spark", "pyspark", "apache spark"),
-    "Kafka": ("kafka", "apache kafka"),
-    "Airflow": ("airflow", "apache airflow"),
-    "dbt": ("dbt", "data build tool"),
-    "ETL / Data Pipelines": ("etl", "elt", "data pipelines", "data pipeline"),
-    # Cloud, DevOps & Infrastructure
-    "AWS": ("aws", "amazon web services", "ec2", "s3", "lambda", "ecs", "eks"),
-    "GCP": ("gcp", "google cloud", "google cloud platform", "cloud run"),
-    "Azure": ("azure", "microsoft azure"),
-    "Docker": ("docker", "containerization", "containers"),
-    "Kubernetes": ("kubernetes", "k8s"),
-    "Terraform": ("terraform", "iac", "infrastructure as code"),
-    "CI/CD": ("ci/cd", "cicd", "github actions", "gitlab ci", "jenkins"),
-    "Linux": ("linux", "ubuntu", "debian"),
-    "Git": ("git", "github", "gitlab", "bitbucket"),
-    # Testing, Observability & Security
-    "Pytest / Unit Testing": ("pytest", "unit testing", "unittest", "automated testing", "tdd"),
-    "Playwright / E2E Testing": ("playwright", "selenium", "cypress", "e2e testing"),
-    "Observability / Monitoring": (
-        "observability",
-        "prometheus",
-        "grafana",
-        "datadog",
-        "opentelemetry",
-        "sentry",
-    ),
-    "OAuth / Auth": ("oauth", "oauth2", "jwt", "sso", "rbac", "saml"),
-    # Product, Delivery & Forward-Deployed / Customer Skills
-    "System Design": ("system design", "distributed systems", "architecture design"),
-    "API Integration": ("api integration", "third-party apis", "webhooks", "integrations"),
-    "Customer / Stakeholder Engagement": (
-        "customer-facing",
-        "customer facing",
-        "stakeholder management",
-        "client-facing",
-        "enterprise customers",
-        "forward deployed",
-        "solutions engineering",
-    ),
-    "Technical Documentation": ("technical documentation", "architecture docs", "runbooks", "rfc"),
-    "Agile / Scrum": ("agile", "scrum", "kanban", "jira"),
-    "Data Visualization": ("tableau", "power bi", "looker", "plotly", "altair", "matplotlib"),
-    "Excel / Spreadsheets": ("excel", "google sheets", "vlookup", "pivot tables"),
-    "HTML / CSS": ("html", "css", "tailwind", "bootstrap"),
-}
-
-# Case-sensitive short tokens that would otherwise collide with English words
-CASE_SENSITIVE_PATTERNS: dict[str, tuple[str, ...]] = {
-    "Go": (r"\bGo\b",),
-    "R": (r"\bR\b(?=\s*(?:,|/|programming|studio|shiny|python|sql))", r"\bRStudio\b"),
-    "C": (r"\bC\b(?=\s*(?:,|/|programming|\+\+|embedded|linux))",),
-}
 
 PREFERRED_SECTION_RE = re.compile(
     r"\b(nice to have|preferred|bonus|good to have|plus|optional|desirable)\b",
     re.IGNORECASE,
 )
 REQUIRED_SECTION_RE = re.compile(
-    r"\b(required|requirements|must have|qualifications|minimum|what you bring|who you are|core skills|skills)\b",
+    r"\b(required|requirements|must have|qualifications|minimum|what you bring|who you are|core skills|skills|"
+    r"responsibilit(?:y|ies)|what you(?:'ll| will) (?:do|bring|learn)|key duties)\b",
     re.IGNORECASE,
 )
+_NON_REQ_SECTION_RE = re.compile(
+    r"^\s*(?:about\s+(?:the\s+)?(?:company|role|us)|position\s+overview|company\s+overview)\b",
+    re.IGNORECASE,
+)
+_METADATA_LINE_RE = re.compile(
+    r"^\s*(?:job\s+title|role|reports\s+to|department|location|salary|employment\s+type|work\s+mode)\s*:",
+    re.IGNORECASE,
+)
+_BULLET_PREFIX_RE = re.compile(r"^\s*(?:[•\-*▪◦]|\d+[.)])\s+")
+_LABEL_PREFIX_RE = re.compile(r"^[A-Za-z0-9 &/+()-]{2,32}:\s+")
 
 
 @dataclass(frozen=True)
@@ -139,155 +40,208 @@ class ExtractedSkill:
     context_line: str
 
 
-def _compile_alias_pattern(alias: str) -> re.Pattern[str]:
-    escaped = re.escape(alias)
-    # Allow flexible whitespace/hyphens inside multi-word aliases
-    escaped = escaped.replace(r"\ ", r"[\s-]+")
-    # Block word/symbol joins on both sides, and block domain/file extensions like `.js` or `.sql`
-    # while still allowing sentence-ending periods like "Python and SQL."
-    return re.compile(
-        rf"(?<![A-Za-z0-9_+#.]){escaped}(?![A-Za-z0-9_+#]|\.[A-Za-z0-9_])",
-        re.IGNORECASE,
+def build_lexical_union(word_weight: float = 0.65, char_weight: float = 0.35) -> FeatureUnion:
+    """Build a FeatureUnion combining word (1,2) and char_wb (3,5) TF-IDF."""
+    return FeatureUnion(
+        [
+            (
+                "word",
+                TfidfVectorizer(
+                    stop_words="english",
+                    ngram_range=(1, 2),
+                    sublinear_tf=True,
+                    max_features=3000,
+                ),
+            ),
+            (
+                "char",
+                TfidfVectorizer(
+                    analyzer="char_wb",
+                    ngram_range=(3, 5),
+                    sublinear_tf=True,
+                    max_features=4000,
+                ),
+            ),
+        ],
+        transformer_weights={"word": word_weight, "char": char_weight},
     )
 
 
-_COMPILED_TAXONOMY: dict[str, list[re.Pattern[str]]] = {
-    skill: [_compile_alias_pattern(alias) for alias in aliases]
-    for skill, aliases in SKILL_TAXONOMY.items()
-}
-for _skill, _raw_patterns in CASE_SENSITIVE_PATTERNS.items():
-    _COMPILED_TAXONOMY.setdefault(_skill, []).extend(re.compile(p) for p in _raw_patterns)
+def compute_cosine_scores(
+    query_texts: list[str],
+    target_texts: list[str],
+    word_weight: float = 0.65,
+    char_weight: float = 0.35,
+) -> list[list[float]] | None:
+    """Compute query x target cosine similarity matrix using blended word + char_wb TF-IDF."""
+    if not query_texts or not target_texts:
+        return None
+    union = build_lexical_union(word_weight=word_weight, char_weight=char_weight)
+    try:
+        mat = union.fit_transform(query_texts + target_texts)
+        return cosine_similarity(mat[: len(query_texts)], mat[len(query_texts) :]).tolist()
+    except ValueError:
+        return None
 
 
-def _find_matching_line(text: str, patterns: list[re.Pattern[str]]) -> str | None:
-    """Return the first meaningful line in text matching any of the compiled patterns."""
-    for raw_line in text.splitlines():
-        line = raw_line.strip(" \t•-*▪◦")
-        if not line:
+def merge_wrapped_lines(text: str, min_len: int = 15) -> list[str]:
+    """Rejoin wrapped PDF lines into logical bullets/statements while dropping bare section headers."""
+    merged: list[str] = []
+    for raw in text.splitlines():
+        stripped = raw.strip()
+        if not stripped:
             continue
-        for pat in patterns:
-            if pat.search(line):
-                return line[:180] + ("..." if len(line) > 180 else "")
-    # Fallback across full text in case a phrase wraps across a line break
-    joined = re.sub(r"\s+", " ", text)
-    for pat in patterns:
-        m = pat.search(joined)
-        if m:
-            start = max(0, m.start() - 55)
-            end = min(len(joined), m.end() + 85)
-            snippet = joined[start:end].strip()
-            return ("..." if start > 0 else "") + snippet + ("..." if end < len(joined) else "")
-    return None
+        is_header = (stripped.isupper() and len(stripped) <= 40) or (
+            stripped.endswith(":") and len(stripped.split()) <= 4
+        )
+        if is_header:
+            continue
+
+        is_bullet = bool(_BULLET_PREFIX_RE.match(raw))
+        is_labeled = bool(_LABEL_PREFIX_RE.match(stripped))
+        clean = stripped.strip(" \t•-*▪◦")
+
+        if (
+            merged
+            and not is_bullet
+            and not is_labeled
+            and not re.search(r"[.!?]$", merged[-1])
+            and "|" not in stripped
+            and not re.search(r"\(\s*(?:19|20)\d{2}", stripped)
+        ):
+            merged[-1] = f"{merged[-1]} {clean}"
+        else:
+            merged.append(clean)
+
+    return [line for line in merged if len(line) >= min_len]
 
 
-def extract_jd_skills(jd_text: str) -> list[ExtractedSkill]:
-    """Extract canonical skills from a Job Description with Required vs Preferred tags."""
+def _format_requirement_label(line: str, max_len: int = 52) -> str:
+    if ":" in line:
+        head = line.split(":", 1)[0].strip()
+        if 3 <= len(head) <= max_len:
+            return head
+    if len(line) <= max_len:
+        return line.rstrip(".;,")
+    cut = line[: max_len - 3].rsplit(" ", 1)[0].rstrip(".,;:")
+    return (cut or line[: max_len - 3]) + "..."
+
+
+def _append_requirement(
+    extracted: list[ExtractedSkill],
+    seen_labels: set[str],
+    clean: str,
+    default_importance: str,
+) -> None:
+    label = _format_requirement_label(clean)
+    low = label.lower()
+    if low in seen_labels:
+        return
+    seen_labels.add(low)
+    importance = "preferred" if PREFERRED_SECTION_RE.search(clean) else default_importance
+    extracted.append(ExtractedSkill(skill=label, importance=importance, context_line=clean[:180]))
+
+
+def extract_jd_requirements(jd_text: str, max_items: int = 20) -> list[ExtractedSkill]:
+    """Extract JD requirements/responsibilities dynamically with Required vs Preferred tags."""
     current_importance = "required"
-    seen: dict[str, ExtractedSkill] = {}
+    in_non_req_section = False
+    in_req_section = False
+    extracted: list[ExtractedSkill] = []
+    seen_labels: set[str] = set()
 
-    lines = jd_text.splitlines()
-    for raw_line in lines:
-        line = raw_line.strip()
-        if not line:
+    for raw_line in jd_text.splitlines():
+        stripped = raw_line.strip()
+        if not stripped:
             continue
 
-        # Detect section headers or inline preference cues
-        is_header_like = len(line) <= 70 or line.endswith(":")
-        if is_header_like and PREFERRED_SECTION_RE.search(line):
-            current_importance = "preferred"
-        elif is_header_like and REQUIRED_SECTION_RE.search(line):
-            current_importance = "required"
+        is_header_like = len(stripped) <= 70 or stripped.endswith(":")
+        if is_header_like:
+            if _NON_REQ_SECTION_RE.search(stripped):
+                in_non_req_section = True
+                in_req_section = False
+                continue
+            if PREFERRED_SECTION_RE.search(stripped):
+                in_non_req_section = False
+                in_req_section = True
+                current_importance = "preferred"
+            elif REQUIRED_SECTION_RE.search(stripped):
+                in_non_req_section = False
+                in_req_section = True
+                current_importance = "required"
+            if stripped.endswith(":") and len(stripped.split()) <= 6:
+                continue
 
-        line_importance = "preferred" if PREFERRED_SECTION_RE.search(line) else current_importance
-
-        for skill, patterns in _COMPILED_TAXONOMY.items():
-            for pat in patterns:
-                if pat.search(line):
-                    clean_ctx = line.strip(" \t•-*▪◦")[:180]
-                    if skill not in seen:
-                        seen[skill] = ExtractedSkill(
-                            skill=skill,
-                            importance=line_importance,
-                            context_line=clean_ctx,
-                        )
-                    elif seen[skill].importance == "preferred" and line_importance == "required":
-                        # Required overrides preferred if mentioned in both sections
-                        seen[skill] = ExtractedSkill(
-                            skill=skill,
-                            importance="required",
-                            context_line=clean_ctx,
-                        )
-                    break
-
-    # Sort required first, then alphabetical
-    return sorted(seen.values(), key=lambda s: (0 if s.importance == "required" else 1, s.skill.lower()))
-
-
-def extract_resume_skills(resume_text: str) -> dict[str, str]:
-    """Return {canonical_skill: evidence_snippet} for all recognized skills in resume."""
-    found: dict[str, str] = {}
-    for skill, patterns in _COMPILED_TAXONOMY.items():
-        snippet = _find_matching_line(resume_text, patterns)
-        if snippet is not None:
-            found[skill] = snippet
-    return found
-
-
-def _same_or_alternative_satisfied(
-    req: ExtractedSkill,
-    all_jd_skills: list[ExtractedSkill],
-    resume_skills: dict[str, str],
-) -> bool:
-    """Return True if another skill on the same 'X or Y' JD line is already matched."""
-    ctx_lower = req.context_line.lower()
-    if " or " not in ctx_lower and "/" not in ctx_lower:
-        return False
-    for other in all_jd_skills:
-        if other.skill == req.skill:
+        if in_non_req_section or _METADATA_LINE_RE.match(stripped):
             continue
-        if other.context_line == req.context_line and other.skill in resume_skills:
-            # Check if the JD line actually joins alternatives with 'or' / '/'
-            if re.search(r"\bor\b|/", ctx_lower):
-                return True
-    return False
+
+        is_bullet = bool(_BULLET_PREFIX_RE.match(raw_line))
+        clean = stripped.strip(" \t•-*▪◦")
+        if len(clean) < 3 or (not is_bullet and not in_req_section):
+            continue
+
+        _append_requirement(extracted, seen_labels, clean, current_importance)
+        if len(extracted) >= max_items:
+            break
+
+    # Fallback for prose-only JDs without bullet points or explicit section headers
+    if not extracted:
+        for sentence in re.split(r"(?<=[.!?])\s+|\n+", jd_text):
+            clean = sentence.strip(" \t•-*▪◦")
+            if len(clean) < 16 or _NON_REQ_SECTION_RE.search(clean) or _METADATA_LINE_RE.match(clean):
+                continue
+            _append_requirement(extracted, seen_labels, clean, "required")
+            if len(extracted) >= max_items:
+                break
+
+    return extracted
 
 
-def compare_skills(jd_text: str, resume_text: str) -> tuple[list[SkillMatch], list[SkillMatch]]:
-    """Compare JD requirements against resume evidence -> (matched_skills, missing_skills)."""
-    jd_skills = extract_jd_skills(jd_text)
-    resume_skills = extract_resume_skills(resume_text)
+def compare_skills(
+    jd_text: str,
+    resume_text: str,
+    threshold: float = 0.100,
+) -> tuple[list[SkillMatch], list[SkillMatch]]:
+    """Compare JD requirements against resume lines using blended word + char_wb cosine similarity."""
+    jd_reqs = extract_jd_requirements(jd_text)
+    if not jd_reqs:
+        return [], []
+
+    resume_lines = merge_wrapped_lines(resume_text, min_len=15)
+    sims = compute_cosine_scores([req.context_line for req in jd_reqs], resume_lines)
 
     matched: list[SkillMatch] = []
     missing: list[SkillMatch] = []
+    for i, req in enumerate(jd_reqs):
+        best_sim = 0.0
+        best_line = ""
+        if sims is not None:
+            row = sims[i]
+            best_idx = max(range(len(row)), key=row.__getitem__)
+            best_sim = row[best_idx]
+            best_line = resume_lines[best_idx]
 
-    for req in jd_skills:
-        evidence = resume_skills.get(req.skill)
-        if evidence is not None:
+        if best_sim >= threshold and best_line:
             matched.append(
                 SkillMatch(
                     skill=req.skill,
                     importance=req.importance,  # type: ignore[arg-type]
                     matched=True,
-                    evidence_snippet=evidence,
+                    evidence_snippet=best_line[:180] + ("..." if len(best_line) > 180 else ""),
                     jd_context=req.context_line,
                 )
             )
         else:
-            effective_importance = req.importance
-            if effective_importance == "required" and _same_or_alternative_satisfied(
-                req, jd_skills, resume_skills
-            ):
-                effective_importance = "preferred"
-
             missing.append(
                 SkillMatch(
                     skill=req.skill,
-                    importance=effective_importance,  # type: ignore[arg-type]
+                    importance=req.importance,  # type: ignore[arg-type]
                     matched=False,
                     evidence_snippet=None,
                     jd_context=req.context_line,
                 )
             )
 
+    matched.sort(key=lambda s: (0 if s.importance == "required" else 1, s.skill.lower()))
     missing.sort(key=lambda s: (0 if s.importance == "required" else 1, s.skill.lower()))
     return matched, missing

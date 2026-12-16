@@ -87,9 +87,6 @@ def _extract_with_pdfplumber(raw_bytes: bytes) -> tuple[str, int]:
 
 def _parse_pdf_bytes(raw_bytes: bytes, filename: str) -> ParsedDocument:
     warnings: list[str] = []
-    if not raw_bytes.lstrip().startswith(b"%PDF"):
-        # Still try parsing only if it isn't clearly random garbage; pypdf will reject invalid headers
-        pass
 
     pypdf_text = ""
     pypdf_pages = 0

@@ -131,7 +131,7 @@ def _render_sidebar() -> tuple[str, str]:
     with st.sidebar.expander("🔑 Optional Free-Tier LLM Key", expanded=False):
         st.caption(
             "Leave blank to run 100% locally. Add a free-tier Gemini or Groq key "
-            "to enhance the 3 screening questions while keeping scoring deterministic."
+            "to let the LLM judge the match end-to-end (skills, gaps, score & questions)."
         )
         gemini_key = st.text_input("Gemini API Key (optional)", type="password", key="gemini_key_input")
         groq_key = st.text_input("Groq API Key (optional)", type="password", key="groq_key_input")

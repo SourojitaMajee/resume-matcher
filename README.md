@@ -2,7 +2,7 @@
 
 An end-to-end Streamlit + modular Python backend application that ingests candidate resumes (PDF, TXT, MD) and pasted Job Descriptions, persists extracted text inputs inside the root `saved_inputs/` folder, scores the match transparently, and generates exact skill gaps, 3 tailored screening questions, and a 5-line recruiter-ready summary.
 
-Runs **100% out of the box with zero API keys** (and optionally supports free-tier Gemini or Groq keys for LLM-enhanced question phrasing).
+Runs **100% out of the box with zero API keys** (and optionally supports free-tier Gemini or Groq keys—via the sidebar or `.env`—for full end-to-end LLM evaluation with automatic fallback).
 
 ## Demo Video
 - 🎥 **[Watch the Demo Walkthrough](https://drive.google.com/file/d/1cxmuloNONODE07s1GEttzFeroPTfWH1N/view?usp=sharing)**
@@ -15,15 +15,15 @@ Runs **100% out of the box with zero API keys** (and optionally supports free-ti
 - `backend/` — Modular backend services:
   - `schemas.py` — Pydantic data models for documents, skill evidence, score components, screening questions, and reports.
   - `parser.py` — Dual-engine PDF/text ingestion (`pypdf` + `pdfplumber` fallback) with graceful error diagnostics for empty, scanned/image-only, encrypted, binary, and corrupted files.
-  - `storage.py` — Saves extracted `resume.txt`, `jd.txt`, and `report.json` under `saved_inputs/latest/` and `saved_inputs/runs/<timestamp>_<slug>/` inside the project root, then reads saved context back for scoring.
-  - `skills.py` — Canonical skill taxonomy + alias normalization (`k8s` → `Kubernetes`, `postgres` → `PostgreSQL`, etc.), Required vs. Preferred JD section parsing, boundary-safe matching (avoids false positives like matching `Go` inside `Google`), and resume evidence snippet extraction.
+  - `storage.py` — Saves extracted `resume.txt`, `jd.txt`, and `report.json` under `saved_inputs/latest/` and `saved_inputs/runs/<timestamp>_<slug>/` inside the project root (storing relative paths to avoid exposing local machine directories), then reads saved context back for scoring.
+  - `skills.py` — Dynamic JD requirement extraction (`Required` vs. `Preferred` sections) + wrapped PDF line merging, aligned against resume lines via `FeatureUnion` (`word (1,2)` + `char_wb (3,5)` TF-IDF cosine similarity) across any domain (tech and non-tech) and morphological variants (`recordkeeping` ≈ `records`, `containerized` ≈ `containers`).
   - `matcher.py` — Transparent weighted scoring engine:
     - **55%** Weighted Skill Coverage (Required `2x`, Preferred `1x`)
-    - **25%** Content & Domain Similarity (`scikit-learn` TF-IDF bigram cosine similarity)
-    - **20%** Experience & Project Claim Depth (years extraction + quantified bullet detection)
+    - **25%** Content & Domain Similarity (`scikit-learn` `FeatureUnion` of word `(1,2)` + `char_wb (3,5)` TF-IDF cosine similarity)
+    - **20%** Experience & Project Claim Depth (tenure estimation excluding education ranges + JD-cosine-ranked quantified claims)
     - Plus a **missing-core-skills guardrail** that caps inflated scores if `< 35%` of required skills are present.
-  - `questions.py` — Deterministic local generator for 3 targeted screening questions (missing required/preferred skills + verbatim resume project claim probes).
-  - `llm_client.py` — Optional free-tier Gemini (`gemini-2.5-flash`) / Groq (`llama-3.1-8b-instant`) question enhancer with automatic fallback to `questions.py` on missing key, network error, or invalid JSON.
+  - `questions.py` — Deterministic local generator for 3 targeted screening questions (missing required/preferred requirements + unquoted JD-aligned project claim probes).
+  - `llm_client.py` — Optional free-tier Gemini (`gemini-3.8-flash`) / Groq (`openai/gpt-oss-120b`) end-to-end evaluator (loading keys from sidebar, env, or `.env` via `python-dotenv`), with Gemini → Groq → local deterministic engine fallback on missing key, network error, or invalid JSON.
   - `exporter.py` — Crisp 5-line recruiter summary + `.txt`, `.md`, and `.json` export formatters.
   - `service.py` — End-to-end orchestrator (`ingest → save to root folder → read saved context → score → generate questions & summary → persist JSON`).
 - `test_data/` — Self-created realistic JDs, PDF/TXT resumes, and edge-case files (`edge_empty.pdf`, `edge_scanned_image_only.pdf`, `edge_corrupted.pdf`, `edge_empty.txt`).
@@ -37,6 +37,8 @@ Runs **100% out of the box with zero API keys** (and optionally supports free-ti
 pip install -r requirements.txt
 python -m streamlit run frontend.py
 ```
+
+*(Optional)* Add `GEMINI_API_KEY` or `GROQ_API_KEY` to a `.env` file in the project root (or enter them in the sidebar) to enable end-to-end LLM evaluation.
 
 Run tests:
 
@@ -57,5 +59,5 @@ python -m pytest -v
 - **Empty 0-byte PDF & whitespace-only TXT** (`edge_empty.pdf`, `edge_empty.txt`) → cleanly rejected with actionable diagnostic message.
 - **Image-only / scanned PDF** (`edge_scanned_image_only.pdf`) → detects `page_count > 0` with `0` extractable words across both `pypdf` and `pdfplumber` and flags as a scanned PDF instead of silently returning a 0% match.
 - **Corrupted / malformed PDF & binary garbage** (`edge_corrupted.pdf`) → caught cleanly with structured error status.
-- **Short-token false positives** → strict boundary matching prevents `Go` matching `Google` or `R` matching `React`.
+- **Short-token false positives & domain generalization** → `word (1,2)` + `char_wb (3,5)` cosine matching avoids matching `Go` to `Google Analytics` while working across both technical and non-technical JDs without hardcoded skill lists.
 - **LLM failure / missing API key** → runs out of the box in `Local NLP & Skill Engine (No-Key Mode)` and falls back cleanly if an optional key fails.

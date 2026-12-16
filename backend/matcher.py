@@ -6,47 +6,66 @@ import re
 from datetime import datetime
 from typing import Any
 
-from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 from backend.schemas import ScoreComponent, SkillMatch
-from backend.skills import compare_skills
+from backend.skills import build_lexical_union, compare_skills, compute_cosine_scores, merge_wrapped_lines
 
 
-ACTION_CLAIM_RE = re.compile(
-    r"\b(built|designed|architected|developed|deployed|implemented|led|scaled|reduced|"
-    r"improved|automated|optimized|integrated|migrated|launched|engineered|created)\b",
+METRIC_RE = re.compile(
+    r"(?:\d+(?:\.\d+)?%|\$[\d,.]+[kKmMbB]?|\b\d+(?:\.\d+)?x\b|\b\d{1,3}(?:,\d{3})+\+?|\b\d+\+|"
+    r"\b\d+(?:\.\d+)?\s*(?:k|m|b|ms|sec|s|hrs|hours|users|requests|rps)\b)",
     re.IGNORECASE,
 )
-METRIC_RE = re.compile(r"(\d+(?:\.\d+)?%|\$\d+[\d,.]*[kKmMbB]?|\b\d+(?:\.\d+)?x\b|\b\d+\s*(?:ms|sec|s|hrs|hours|users|requests|rps|pipelines|models|clients)\b)", re.IGNORECASE)
 YEARS_MENTION_RE = re.compile(r"(\d{1,2})\s*(?:\+|plus)?\s*(?:-\s*(\d{1,2})\s*)?(?:years?|yrs?)\b", re.IGNORECASE)
 DATE_RANGE_RE = re.compile(r"\b(20\d{2}|19\d{2})\s*[-–—to]+\s*(20\d{2}|present|current|now)\b", re.IGNORECASE)
+_EDU_LINE_RE = re.compile(
+    r"\b(?:b\.?tech|b\.?e|b\.?sc|b\.?a|m\.?tech|m\.?sc|m\.?s|mba|ph\.?d|"
+    r"bachelor|master|university|college|institute|school|class\s+x(?:ii)?|cbse|icse|cgpa|gpa)\b",
+    re.IGNORECASE,
+)
 
 
-def extract_project_claims(resume_text: str, max_claims: int = 8) -> list[str]:
-    """Extract high-signal project or experience claims from resume bullets/lines."""
-    scored_lines: list[tuple[int, str]] = []
+def extract_project_claims(
+    resume_text: str,
+    jd_text: str = "",
+    max_claims: int = 8,
+) -> list[str]:
+    """Extract high-signal resume claims ranked by JD cosine similarity and quantified impact."""
+    candidates: list[str] = []
     seen_lower: set[str] = set()
 
-    for raw_line in resume_text.splitlines():
-        line = raw_line.strip(" \t•-*▪◦")
-        if len(line) < 28 or len(line) > 240:
+    for line in merge_wrapped_lines(resume_text, min_len=24):
+        if len(line) > 260:
             continue
         low = line.lower()
+        # Skip bare skills-list or contact lines; keep experience/project statements
+        if low.startswith(("skills:", "languages:", "frameworks:", "tools:")) or (
+            "|" in line and "@" in line
+        ):
+            continue
         if low in seen_lower:
             continue
+        seen_lower.add(low)
+        candidates.append(line)
 
-        score = 0
-        if ACTION_CLAIM_RE.search(line):
-            score += 2
-        if METRIC_RE.search(line):
-            score += 3
-        if any(tok in low for tok in ("project", "api", "pipeline", "model", "system", "platform", "service", "dashboard")):
-            score += 1
+    if not candidates:
+        return []
 
-        if score >= 2:
-            seen_lower.add(low)
-            scored_lines.append((score, line))
+    sims = [0.0] * len(candidates)
+    if jd_text.strip():
+        score_matrix = compute_cosine_scores([jd_text], candidates)
+        if score_matrix is not None:
+            sims = score_matrix[0]
+
+    scored_lines: list[tuple[float, str]] = []
+    for line, sim in zip(candidates, sims):
+        has_metric = bool(METRIC_RE.search(line))
+        # Filter out pure date/header lines with neither JD alignment nor quantified impact
+        if jd_text.strip() and sim < 0.02 and not has_metric:
+            continue
+        rank_score = sim + (0.08 if has_metric else 0.0) + (0.02 if len(line) >= 45 else 0.0)
+        scored_lines.append((rank_score, line))
 
     scored_lines.sort(key=lambda item: item[0], reverse=True)
     return [line for _, line in scored_lines[:max_claims]]
@@ -73,12 +92,15 @@ def _estimate_resume_years(resume_text: str) -> tuple[float | None, str]:
 
     current_year = datetime.now().year
     ranges: list[tuple[int, int]] = []
-    for m in DATE_RANGE_RE.finditer(resume_text):
-        start_y = int(m.group(1))
-        end_raw = m.group(2).lower()
-        end_y = current_year if end_raw in {"present", "current", "now"} else int(end_raw)
-        if 1990 <= start_y <= end_y <= current_year + 1:
-            ranges.append((start_y, end_y))
+    for line in resume_text.splitlines():
+        if _EDU_LINE_RE.search(line):
+            continue
+        for m in DATE_RANGE_RE.finditer(line):
+            start_y = int(m.group(1))
+            end_raw = m.group(2).lower()
+            end_y = current_year if end_raw in {"present", "current", "now"} else int(end_raw)
+            if 1990 <= start_y <= end_y <= current_year + 1:
+                ranges.append((start_y, end_y))
 
     if ranges:
         # Merge overlapping year spans conservatively
@@ -90,31 +112,28 @@ def _estimate_resume_years(resume_text: str) -> tuple[float | None, str]:
             else:
                 merged[-1][1] = max(merged[-1][1], e)
         total_span = sum(max(0.5, float(e - s)) for s, e in merged)
-        return round(total_span, 1), f"Estimated ~{round(total_span, 1)} yrs across dated roles/education"
+        return round(total_span, 1), f"Estimated ~{round(total_span, 1)} yrs across dated roles"
 
     return None, "No explicit years or date ranges detected"
 
 
 def _compute_tfidf_similarity(jd_text: str, resume_text: str) -> tuple[float, float, list[str]]:
     """Return (raw_cosine_0_to_1, calibrated_score_0_to_100, top_overlapping_terms)."""
-    vectorizer = TfidfVectorizer(
-        stop_words="english",
-        ngram_range=(1, 2),
-        sublinear_tf=True,
-        max_features=3000,
-    )
+    union = build_lexical_union(word_weight=0.65, char_weight=0.35)
     try:
-        matrix = vectorizer.fit_transform([jd_text, resume_text])
+        matrix = union.fit_transform([jd_text, resume_text])
     except ValueError:
         return 0.0, 0.0, []
 
     raw_cos = float(cosine_similarity(matrix[0:1], matrix[1:2])[0][0])
-    # Typical strong JD-resume TF-IDF cosine sits around 0.25-0.45; scale linearly & cap at 100
-    calibrated = round(min(100.0, max(0.0, raw_cos * 235.0)), 1)
+    # Blended word (1,2) + char_wb (3,5) baseline noise sits near ~0.03; scale calibrated span to 0..100
+    calibrated = round(min(100.0, max(0.0, (raw_cos - 0.03) * 260.0)), 1)
 
-    feature_names = vectorizer.get_feature_names_out()
-    jd_vec = matrix[0].toarray()[0]
-    res_vec = matrix[1].toarray()[0]
+    word_vec = union.named_transformers["word"]
+    feature_names = word_vec.get_feature_names_out()
+    n_word = len(feature_names)
+    jd_vec = matrix[0, :n_word].toarray()[0]
+    res_vec = matrix[1, :n_word].toarray()[0]
     overlap_weights = jd_vec * res_vec
     top_indices = overlap_weights.argsort()[::-1][:8]
     top_terms = [
@@ -171,50 +190,51 @@ def _score_experience_alignment(
     return total, exp_summary, explanation
 
 
+def _count_by_importance(
+    matched: list[SkillMatch],
+    missing: list[SkillMatch],
+) -> tuple[int, int, int, int]:
+    """Return (req_matched, req_total, pref_matched, pref_total)."""
+    req_matched = sum(1 for s in matched if s.importance == "required")
+    req_missing = sum(1 for s in missing if s.importance == "required")
+    pref_matched = sum(1 for s in matched if s.importance == "preferred")
+    pref_missing = sum(1 for s in missing if s.importance == "preferred")
+    return req_matched, req_matched + req_missing, pref_matched, pref_matched + pref_missing
+
+
 def score_resume_against_jd(
     jd_text: str,
     resume_text: str,
 ) -> dict[str, Any]:
-    """Run deterministic skill matching, TF-IDF similarity, and experience alignment."""
+    """Run deterministic requirement matching, TF-IDF similarity, and experience alignment."""
     matched, missing = compare_skills(jd_text, resume_text)
-    claims = extract_project_claims(resume_text)
+    claims = extract_project_claims(resume_text, jd_text=jd_text)
     raw_cos, tfidf_score, overlap_terms = _compute_tfidf_similarity(jd_text, resume_text)
 
-    req_matched = [s for s in matched if s.importance == "required"]
-    req_missing = [s for s in missing if s.importance == "required"]
-    pref_matched = [s for s in matched if s.importance == "preferred"]
-    pref_missing = [s for s in missing if s.importance == "preferred"]
+    req_matched, req_total, pref_matched, pref_total = _count_by_importance(matched, missing)
 
-    req_total = len(req_matched) + len(req_missing)
-    pref_total = len(pref_matched) + len(pref_missing)
-
-    # Component 1: Weighted Skill Coverage
+    # Component 1: Weighted Requirement Coverage
     total_skill_weight = (req_total * 2.0) + (pref_total * 1.0)
     if total_skill_weight > 0:
-        earned_skill_weight = (len(req_matched) * 2.0) + (len(pref_matched) * 1.0)
+        earned_skill_weight = (req_matched * 2.0) + (pref_matched * 1.0)
         skill_score = round((earned_skill_weight / total_skill_weight) * 100.0, 1)
         skill_explanation = (
-            f"Matched {len(req_matched)}/{req_total} required skills (2x weight) and "
-            f"{len(pref_matched)}/{pref_total} preferred skills (1x weight)."
+            f"Matched {req_matched}/{req_total} required requirements (2x weight) and "
+            f"{pref_matched}/{pref_total} preferred requirements (1x weight)."
         )
-        skill_weight = 0.55
-        sim_weight = 0.25
-        exp_weight = 0.20
+        skill_weight, sim_weight, exp_weight = 0.55, 0.25, 0.20
     else:
-        # Fallback if JD has no recognized taxonomy skills (e.g., purely non-tech JD)
         skill_score = tfidf_score
         skill_explanation = (
-            "No standardized technical skills detected in JD; falling back to keyword/content overlap."
+            "No bulleted requirements detected in JD; falling back to document cosine overlap."
         )
-        skill_weight = 0.25
-        sim_weight = 0.50
-        exp_weight = 0.25
+        skill_weight, sim_weight, exp_weight = 0.25, 0.50, 0.25
 
     exp_score, exp_summary, exp_explanation = _score_experience_alignment(jd_text, resume_text, claims)
     exp_summary["top_overlapping_terms"] = overlap_terms
 
     sim_explanation = (
-        f"TF-IDF bigram cosine similarity = {raw_cos:.3f} (scaled to {tfidf_score}/100). "
+        f"Blended word (1-2) + char_wb (3-5) TF-IDF cosine = {raw_cos:.3f} (scaled to {tfidf_score}/100). "
         + (f"Top shared terms: {', '.join(overlap_terms[:5])}." if overlap_terms else "Minimal phrase overlap.")
     )
 
@@ -242,17 +262,45 @@ def score_resume_against_jd(
         ),
     ]
 
+    overall_score, fit_tier, warnings = _finalize_score(
+        components=components,
+        req_matched_count=req_matched,
+        req_total_count=req_total,
+    )
+
+    return {
+        "overall_score": overall_score,
+        "fit_tier": fit_tier,
+        "required_matched_count": req_matched,
+        "required_total_count": req_total,
+        "preferred_matched_count": pref_matched,
+        "preferred_total_count": pref_total,
+        "matched_skills": matched,
+        "missing_skills": missing,
+        "score_breakdown": components,
+        "experience_summary": exp_summary,
+        "project_claims": claims,
+        "warnings": warnings,
+    }
+
+
+def _finalize_score(
+    components: list[ScoreComponent],
+    req_matched_count: int,
+    req_total_count: int,
+) -> tuple[int, str, list[str]]:
+    """Sum weighted component points, apply missing-core-skills guardrail, and assign fit tier."""
     raw_overall = sum(c.weighted_points for c in components)
     warnings: list[str] = []
 
     # Guardrail (Delta validation): prevent inflated score if most required skills are missing
-    if req_total >= 3:
-        req_ratio = len(req_matched) / req_total
+    if req_total_count >= 3:
+        req_ratio = req_matched_count / req_total_count
         if req_ratio < 0.35 and raw_overall > 54:
             raw_overall = 54.0
             warnings.append(
                 f"Score capped at 54% because fewer than 35% of required JD skills "
-                f"({len(req_matched)}/{req_total}) were evidenced in the resume."
+                f"({req_matched_count}/{req_total_count}) were evidenced in the resume."
             )
 
     overall_score = int(round(min(100.0, max(0.0, raw_overall))))
@@ -264,17 +312,70 @@ def score_resume_against_jd(
     else:
         fit_tier = "Weak Fit — Significant Skill Gaps"
 
+    return overall_score, fit_tier, warnings
+
+
+def build_llm_end_to_end_scoring(
+    local_scoring: dict[str, Any],
+    llm_score: float,
+    llm_judgment: str,
+    llm_matched_skills: list[SkillMatch] | None = None,
+    llm_missing_skills: list[SkillMatch] | None = None,
+    provider_label: str | None = None,
+) -> dict[str, Any]:
+    """
+    Use the LLM's end-to-end judgment (score, matched skills, missing gaps) as the primary
+    evaluation while retaining deterministic NLP cross-checks and guardrails (Delta solutioning).
+    """
+    matched = llm_matched_skills if llm_matched_skills is not None else local_scoring["matched_skills"]
+    missing = llm_missing_skills if llm_missing_skills is not None else local_scoring["missing_skills"]
+
+    req_matched, req_total, pref_matched, pref_total = _count_by_importance(matched, missing)
+
+    clamped_llm = round(min(100.0, max(0.0, float(llm_score))), 1)
+    local_components: list[ScoreComponent] = local_scoring["score_breakdown"]
+    local_skill_raw = local_components[0].raw_score if len(local_components) > 0 else 0.0
+    local_tfidf_raw = local_components[1].raw_score if len(local_components) > 1 else 0.0
+    local_exp_raw = local_components[2].raw_score if len(local_components) > 2 else 0.0
+    local_overall = local_scoring["overall_score"]
+
+    provider_tag = f" ({provider_label})" if provider_label else ""
+    components = [
+        ScoreComponent(
+            name=f"LLM End-to-End Role Judgment{provider_tag}",
+            raw_score=clamped_llm,
+            weight=1.0,
+            weighted_points=clamped_llm,
+            explanation=llm_judgment,
+        ),
+        ScoreComponent(
+            name="Deterministic Cross-Check (Delta Validation)",
+            raw_score=float(local_overall),
+            weight=0.0,
+            weighted_points=0.0,
+            explanation=(
+                f"Local NLP baseline scored {local_overall}% "
+                f"(Skill {local_skill_raw:.0f}%, TF-IDF {local_tfidf_raw:.0f}%, Exp {local_exp_raw:.0f}%)."
+            ),
+        ),
+    ]
+
+    overall_score, fit_tier, warnings = _finalize_score(
+        components=components,
+        req_matched_count=req_matched,
+        req_total_count=req_total,
+    )
+
     return {
+        **local_scoring,
         "overall_score": overall_score,
         "fit_tier": fit_tier,
-        "required_matched_count": len(req_matched),
+        "required_matched_count": req_matched,
         "required_total_count": req_total,
-        "preferred_matched_count": len(pref_matched),
+        "preferred_matched_count": pref_matched,
         "preferred_total_count": pref_total,
         "matched_skills": matched,
         "missing_skills": missing,
         "score_breakdown": components,
-        "experience_summary": exp_summary,
-        "project_claims": claims,
         "warnings": warnings,
     }
